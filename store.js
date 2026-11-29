@@ -130,7 +130,7 @@ async function liveStore(cfg) {
   const staff = () => role === "admin" || role === "treasurer";
 
   return {
-    mode: "live", sb,
+    mode: "live", sb, login: cfg.LOGIN || "simple",
     async init() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return { state: "signedOut" };
@@ -139,6 +139,7 @@ async function liveStore(cfg) {
       return { ...status, kakaoName: session.user.user_metadata?.name || session.user.user_metadata?.full_name || "" };
     },
     async signIn() {
+      if ((cfg.LOGIN || "simple") !== "kakao") { ok(await sb.auth.signInAnonymously()); location.reload(); return; }
       const redirectTo = location.origin + location.pathname;
       ok(await sb.auth.signInWithOAuth({ provider: "kakao", options: { redirectTo, scopes: "profile_nickname profile_image" } }));
     },

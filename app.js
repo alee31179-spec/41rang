@@ -82,21 +82,26 @@ function inAppHint() {
   if (!isKakaoInApp) return "";
   return `<section class="card"><b>카카오톡 안에서 열렸습니다</b><div class="muted">앱처럼 "홈 화면에 추가"하려면 ${isIOS ? "사파리" : "크롬"}로 열어주세요.</div><button class="btn" id="openExternal">${isIOS ? "사파리" : "다른 브라우저"}로 열기</button></section>`;
 }
+const simpleLogin = () => store.login !== "kakao";
 function showSignedOut() {
-  gate(`<button class="kakao" id="kakaoLogin">${KAKAO_LOGO}카카오로 시작하기</button>
-  <div class="muted">처음 한 번만 로그인하면 됩니다. 로그인 후 본인 이름을 고르면 관리자가 확인하고 들어올 수 있게 해 드립니다.</div>${inAppHint()}`);
+  gate(`${simpleLogin() ? '<button class="btn primary" style="width:100%;padding:14px 0;font-size:16px" id="kakaoLogin">시작하기</button>' : `<button class="kakao" id="kakaoLogin">${KAKAO_LOGO}카카오로 시작하기</button>`}
+  <div class="muted">처음 한 번만 하면 됩니다. 본인 이름을 고르면 관리자나 총무가 확인하고 들어올 수 있게 해 드립니다.</div>
+  ${simpleLogin() && !isStandalone ? `<section class="card"><b>먼저 홈 화면에 추가하세요</b><div class="muted">${isKakaoInApp ? `아래 버튼으로 ${isIOS ? "사파리" : "브라우저"}에서 연 다음, ` : ""}${isIOS ? "아래쪽 공유 버튼 → \"홈 화면에 추가\"" : "브라우저 메뉴(⋮) → \"홈 화면에 추가\""}를 누르고, 바탕화면에 생긴 도장 아이콘으로 열어서 "시작하기"를 누르세요. 여기서 시작하면 아이콘으로 열 때 승인을 한 번 더 받아야 합니다.</div>${isKakaoInApp ? `<button class="btn" id="openExternal">${isIOS ? "사파리" : "다른 브라우저"}로 열기</button>` : ""}</section>` : inAppHint()}`);
 }
 async function showPick(kakaoName) {
   const list = await store.unclaimed();
   gate(`<section class="card"><b>본인 이름을 골라주세요</b><div class="muted">${kakaoName ? esc(kakaoName) + "님, " : ""}고른 뒤 관리자·총무가 확인하면 들어올 수 있습니다.</div>
+    ${simpleLogin() ? '<label class="field">확인용 메모 (휴대폰 번호 뒷자리 4개)<input id="memo" inputmode="numeric" maxlength="20" placeholder="예: 5678"></label>' : ""}
     <div class="list">${list.map(m => `<button class="item" data-claim="${m.id}" data-name="${esc(m.name)}"><span class="avatar">${esc(m.name[0])}</span><b class="grow">${esc(m.name)}</b></button>`).join("") || '<div class="muted">고를 수 있는 이름이 없습니다. 관리자에게 이름 추가를 부탁하세요.</div>'}</div></section>
-    <button class="link" id="signOut">다른 카카오 계정으로 로그인</button>`);
+    ${simpleLogin() ? "" : '<button class="link" id="signOut">다른 카카오 계정으로 로그인</button>'}`);
   document.querySelectorAll("[data-claim]").forEach(b => b.onclick = () => {
+    const memo = simpleLogin() ? ($("#memo")?.value.trim() || "") : kakaoName;
+    if (simpleLogin() && !memo) { toast("확인용 메모(휴대폰 뒷자리)를 먼저 적어주세요"); $("#memo")?.focus(); return; }
     sheet(`<b style="font-size:17px">${esc(b.dataset.name)}님이 맞나요?</b><div class="muted">관리자·총무에게 확인 요청이 갑니다. 승인되면 바로 쓸 수 있습니다.</div>
     <div class="row"><button class="btn grow" data-close>아니요</button><button class="btn primary grow" id="doClaim">맞습니다</button></div>`);
     $("#doClaim").onclick = async () => {
       busy(true);
-      try { await store.requestJoin(b.dataset.claim, kakaoName); closeSheet(); await boot(); }
+      try { await store.requestJoin(b.dataset.claim, memo); closeSheet(); await boot(); }
       catch (e) { toast("실패했습니다: " + e.message, 3500); } finally { busy(false); }
     };
   });
@@ -104,7 +109,7 @@ async function showPick(kakaoName) {
 function showPending(name) {
   gate(`<section class="card"><b>${esc(name)}님, 승인을 기다리고 있습니다</b><div class="muted">관리자(고우석)나 총무(오호영)가 확인하면 들어올 수 있습니다. 확인되면 이 화면을 다시 열어주세요.</div>
   <button class="btn primary" id="recheck">다시 확인</button></section>
-  <button class="link" id="cancelJoin">이름을 잘못 골랐어요</button> <button class="link" id="signOut">로그아웃</button>`);
+  <button class="link" id="cancelJoin">이름을 잘못 골랐어요</button>`);
 }
 function showRemoved(name) {
   gate(`<section class="card"><b>${esc(name)}님은 탈퇴 처리된 상태입니다</b><div class="muted">다시 들어오려면 관리자나 총무에게 연락해 주세요.</div></section><button class="link" id="signOut">로그아웃</button>`);
@@ -183,8 +188,8 @@ function viewRoster() {
   return `
   <h2>회원명부 <span class="muted num">${active().length}명</span></h2>
   ${staff() && S.requests.length ? `<section class="card" style="border-color:var(--brass)"><div class="eyebrow">가입 승인 대기 ${S.requests.length}명</div>
-    ${S.requests.map(r => `<div class="row"><span><b>${esc(nameOf(r.member_id))}</b><br><span class="muted">카카오 이름: ${esc(r.kakao_name || "알 수 없음")} · ${ago(r.created_at)}</span></span><span class="row" style="gap:6px"><button class="btn small" data-reject-join="${r.id}">거절</button><button class="btn primary small" data-approve-join="${r.id}">승인</button></span></div>`).join("")}
-    <div class="muted">카카오 이름이 본인과 맞는지 확인하고 승인하세요. 모르는 사람이면 거절하세요.</div></section>` : ""}
+    ${S.requests.map(r => `<div class="row"><span><b>${esc(nameOf(r.member_id))}</b><br><span class="muted">${simpleLogin() ? "메모" : "카카오 이름"}: ${esc(r.kakao_name || "없음")} · ${ago(r.created_at)}</span></span><span class="row" style="gap:6px"><button class="btn small" data-reject-join="${r.id}">거절</button><button class="btn primary small" data-approve-join="${r.id}">승인</button></span></div>`).join("")}
+    <div class="muted">${simpleLogin() ? "메모(휴대폰 뒷자리)가 그 회원과 맞는지 확인하고 승인하세요." : "카카오 이름이 본인과 맞는지 확인하고 승인하세요."} 모르는 사람이면 거절하세요.</div></section>` : ""}
   <input id="q" class="search" type="search" placeholder="이름, 반, 지역으로 찾기" value="${esc(q)}">
   <section class="card"><div class="list">${list.map(m => `
     <button class="item" data-member="${m.id}"><span class="avatar">${esc(m.name[0])}</span>
@@ -212,7 +217,7 @@ function memberSheet(id) {
     <label class="field">휴대폰 번호<input id="myphone" type="tel" inputmode="tel" placeholder="010-0000-0000" value="${esc(m.phone)}"></label>
     <div class="row"><label class="field grow">고3 때 반<input id="mycls" inputmode="numeric" maxlength="3" placeholder="예: 7" value="${esc(m.cls)}"></label><label class="field grow">사는 곳<input id="myarea" maxlength="20" placeholder="예: 청주 흥덕" value="${esc(m.area)}"></label></div>
     <button class="btn primary" id="saveProfile">저장</button>
-    ${store.mode === "live" ? '<button class="link" id="signOut">로그아웃</button>' : ""}` : ""}
+    ${store.mode === "live" && !simpleLogin() ? '<button class="link" id="signOut">로그아웃</button>' : ""}` : ""}
   ${canTouch(m) && m.status === "active" ? `<div class="row">${m.linked && store.mode === "live" ? `<button class="btn grow" data-unlink="${m.id}">앱 계정 연결 해제</button>` : ""}<button class="btn danger grow" data-kick="${m.id}">탈퇴 처리</button></div>` : ""}
   ${isAdmin() && m.role === "member" && m.status === "active" ? `<button class="btn" data-maketreas="${m.id}">지금 총무로 넘기기</button>` : ""}`);
 }

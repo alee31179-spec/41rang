@@ -6,5 +6,7 @@
 // 두 값이 비어 있으면 서버 없이 눌러보는 "시험판"으로 열립니다.
 window.SILO_CONFIG = {
   SUPABASE_URL: "",
-  SUPABASE_KEY: ""
+  SUPABASE_KEY: "",
+  // 로그인 방식: "simple" = 시작하기 + 이름 고르기 + 관리자 승인, "kakao" = 카카오 로그인
+  LOGIN: "simple"
 };
