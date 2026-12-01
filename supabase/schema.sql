@@ -310,3 +310,8 @@ on conflict (id) do nothing;
 -- 서버가 잠들지 않게 매일 확인하는 용도 (아무 정보도 내보내지 않음)
 create or replace function ping() returns text language sql security definer as $$ select 'ok' $$;
 grant execute on function ping() to anon;
+
+-- 로그인한 회원에게 표 사용 허락 (누가 무엇을 보는지는 위 규칙이 막음)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
