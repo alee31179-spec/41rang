@@ -36,6 +36,7 @@ function demoStore() {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (_) { /* 저장 공간 부족 등 */ } };
   const byName = n => db.members.find(m => m.name === n);
   const meId = () => db.viewAs === "admin" ? byName("고우석").id
+    : (db.joinDemo && db.joinDemo.member_id && db.members.find(m => m.id === db.joinDemo.member_id && m.linked)) ? db.joinDemo.member_id
     : (db.members.find(m => m.status === "active" && m.role === "member") || byName("강수연")).id;
   const me = () => db.members.find(m => m.id === meId());
   const isStaff = () => ["admin", "treasurer"].includes(me().role);
@@ -44,7 +45,28 @@ function demoStore() {
 
   return {
     mode: "demo",
-    async init() { return { state: "linked" }; },
+    async init() {
+      const j = db.joinDemo;
+      if (!j || db.viewAs === "admin") return { state: "linked" };
+      if (j.stage === "pending") { const m = db.members.find(x => x.id === j.member_id); if (m && m.linked) { db.joinDemo = { stage: "approved", member_id: m.id }; save(); return { state: "linked" }; } return { state: "pending", member_id: j.member_id, name: m?.name }; }
+      if (j.stage === "approved") return { state: "linked" };
+      return { state: j.stage };
+    },
+    // 가입 과정 체험: 새 회원이 처음 들어오는 과정을 그대로 보여줌
+    startJoinDemo() {
+      db.members.forEach(m => { if (m.role === "member") m.linked = false; });
+      db.requests = []; db.joinDemo = { stage: "signedOut" }; db.viewAs = "member"; save();
+    },
+    joinDemoState() { return db.joinDemo; },
+    endJoinDemo() { db.joinDemo = null; save(); },
+    async signIn() { db.joinDemo = { stage: "none" }; save(); },
+    async unclaimed() { return db.members.filter(m => !m.linked && m.status === "active").map(m => ({ id: m.id, name: m.name })); },
+    async requestJoin(memberId, memo) {
+      db.requests = db.requests.filter(r => r.member_id !== memberId);
+      db.requests.push({ id: uid(), member_id: memberId, kakao_name: memo || "", created_at: new Date().toISOString() });
+      db.joinDemo = { stage: "pending", member_id: memberId }; save(); return "pending";
+    },
+    async cancelJoin() { const j = db.joinDemo; if (j) db.requests = db.requests.filter(r => r.member_id !== j.member_id); db.joinDemo = { stage: "none" }; save(); },
     viewAs() { return db.viewAs; },
     setViewAs(v) { db.viewAs = v; save(); },
     reset() { db = blank(); save(); },
@@ -116,7 +138,12 @@ function demoStore() {
       if (before > 4.5e6) throw new Error("시험판 저장 공간이 거의 찼습니다. 사진 몇 장을 지워주세요");
     },
     async deletePhoto(id) { const p = db.photos.find(x => x.id === id); if (!isStaff() && p.uploader !== meId()) throw new Error("본인이 올린 사진만 지울 수 있습니다"); db.photos = db.photos.filter(x => x.id !== id); save(); },
-    async approveJoin() { }, async rejectJoin() { },
+    async approveJoin(id) {
+      mustStaff(); const r = db.requests.find(x => x.id === id); if (!r) throw new Error("요청이 없습니다");
+      const m = db.members.find(x => x.id === r.member_id); if (m.linked) throw new Error("이미 다른 사람과 연결된 이름입니다");
+      m.linked = true; db.requests = db.requests.filter(x => x.id !== id); save();
+    },
+    async rejectJoin(id) { mustStaff(); db.requests = db.requests.filter(x => x.id !== id); save(); },
     async signOut() { }
   };
 }

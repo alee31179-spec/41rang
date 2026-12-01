@@ -77,7 +77,7 @@ async function act(fn, okMsg) {
 }
 
 // ───────── 들어가기 전 화면 (로그인·승인) ─────────
-function gate(inner) { $("#root").innerHTML = `<div class="gate"><div class="stamp">${STAMP}</div><h1>사일랑郞</h1><div class="muted" style="margin-top:-12px">세광고 41회 모임</div>${inner}</div>`; }
+function gate(inner) { $("#root").innerHTML = `<div class="gate">${store && store.mode === "demo" ? '<div class="banner" style="padding:0">시험판 체험 중입니다 <button id="endJoinDemo">체험 그만하기</button></div>' : ""}<div class="stamp">${STAMP}</div><h1>사일랑郞</h1><div class="muted" style="margin-top:-12px">세광고 41회 모임</div>${inner}</div>`; }
 function inAppHint() {
   if (!isKakaoInApp) return "";
   return `<section class="card"><b>카카오톡 안에서 열렸습니다</b><div class="muted">앱처럼 "홈 화면에 추가"하려면 ${isIOS ? "사파리" : "크롬"}로 열어주세요.</div><button class="btn" id="openExternal">${isIOS ? "사파리" : "다른 브라우저"}로 열기</button></section>`;
@@ -86,7 +86,7 @@ const simpleLogin = () => store.login !== "kakao";
 function showSignedOut() {
   gate(`${simpleLogin() ? '<button class="btn primary" style="width:100%;padding:14px 0;font-size:16px" id="kakaoLogin">시작하기</button>' : `<button class="kakao" id="kakaoLogin">${KAKAO_LOGO}카카오로 시작하기</button>`}
   <div class="muted">처음 한 번만 하면 됩니다. 본인 이름을 고르면 관리자나 총무가 확인하고 들어올 수 있게 해 드립니다.</div>
-  ${simpleLogin() && !isStandalone ? `<section class="card"><b>먼저 홈 화면에 추가하세요</b><div class="muted">${isKakaoInApp ? `아래 버튼으로 ${isIOS ? "사파리" : "브라우저"}에서 연 다음, ` : ""}${isIOS ? "아래쪽 공유 버튼 → \"홈 화면에 추가\"" : "브라우저 메뉴(⋮) → \"홈 화면에 추가\""}를 누르고, 바탕화면에 생긴 도장 아이콘으로 열어서 "시작하기"를 누르세요. 여기서 시작하면 아이콘으로 열 때 승인을 한 번 더 받아야 합니다.</div>${isKakaoInApp ? `<button class="btn" id="openExternal">${isIOS ? "사파리" : "다른 브라우저"}로 열기</button>` : ""}</section>` : inAppHint()}`);
+  ${simpleLogin() && !isStandalone && store.mode !== "demo" ? `<section class="card"><b>먼저 홈 화면에 추가하세요</b><div class="muted">${isKakaoInApp ? `아래 버튼으로 ${isIOS ? "사파리" : "브라우저"}에서 연 다음, ` : ""}${isIOS ? "아래쪽 공유 버튼 → \"홈 화면에 추가\"" : "브라우저 메뉴(⋮) → \"홈 화면에 추가\""}를 누르고, 바탕화면에 생긴 도장 아이콘으로 열어서 "시작하기"를 누르세요. 여기서 시작하면 아이콘으로 열 때 승인을 한 번 더 받아야 합니다.</div>${isKakaoInApp ? `<button class="btn" id="openExternal">${isIOS ? "사파리" : "다른 브라우저"}로 열기</button>` : ""}</section>` : inAppHint()}`);
 }
 async function showPick(kakaoName) {
   const list = await store.unclaimed();
@@ -109,7 +109,8 @@ async function showPick(kakaoName) {
 function showPending(name) {
   gate(`<section class="card"><b>${esc(name)}님, 승인을 기다리고 있습니다</b><div class="muted">관리자(고우석)나 총무(오호영)가 확인하면 들어올 수 있습니다. 확인되면 이 화면을 다시 열어주세요.</div>
   <button class="btn primary" id="recheck">다시 확인</button></section>
-  <button class="link" id="cancelJoin">이름을 잘못 골랐어요</button>`);
+  <button class="link" id="cancelJoin">이름을 잘못 골랐어요</button>
+  ${store.mode === "demo" ? `<section class="card" style="border-color:var(--brass)"><b>시험판 체험 안내</b><div class="muted">실제 앱에서는 여기서 기다리면 관리자 휴대폰의 명부 화면에 승인 요청이 뜹니다. 아래 버튼을 누르면 관리자(고우석) 화면으로 바뀌니, 명부 맨 위 "가입 승인 대기"에서 승인을 눌러보세요.</div><button class="btn primary" id="demoToAdmin">관리자 화면에서 승인해 보기</button></section>` : ""}`);
 }
 function showRemoved(name) {
   gate(`<section class="card"><b>${esc(name)}님은 탈퇴 처리된 상태입니다</b><div class="muted">다시 들어오려면 관리자나 총무에게 연락해 주세요.</div></section><button class="link" id="signOut">로그아웃</button>`);
@@ -123,7 +124,7 @@ function shell() {
     <div class="brand"><span style="display:flex;align-items:center;gap:10px"><span style="width:38px;height:38px;display:block;border-radius:9px;overflow:hidden;flex:none">${STAMP}</span><h1>사일랑郞</h1></span><small>세광고 41회</small></div>
     ${demo ? `<div class="role" role="group" aria-label="보기 전환"><button id="v-member" aria-pressed="${store.viewAs() === "member"}">회원으로 보기</button><button id="v-admin" aria-pressed="${store.viewAs() === "admin"}">관리자(고우석)로 보기</button></div>` : ""}
   </header>
-  ${demo ? `<div class="banner">시험판입니다 · 입력한 내용은 이 기기에만 저장됩니다 <button id="demoReset">처음 상태로</button></div>` : ""}
+  ${demo ? `<div class="banner">시험판입니다 · 입력한 내용은 이 기기에만 저장됩니다 <button id="joinDemo">새 회원 가입·승인 체험</button> <button id="demoReset">처음 상태로</button></div>` : ""}
   ${isKakaoInApp ? `<div class="banner">카카오톡 안에서 열렸습니다 <button id="openExternal">${isIOS ? "사파리" : "브라우저"}로 열기</button></div>` : ""}
   <main id="main"></main>
   </div>
@@ -451,9 +452,12 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button, a"); if (!b) return;
   const d = b.dataset;
   if (b.id === "openExternal") { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); return; }
-  if (b.id === "kakaoLogin") { busy(true); try { await store.signIn(); } catch (err) { busy(false); toast("로그인 실패: " + err.message, 3500); } return; }
+  if (b.id === "kakaoLogin") { busy(true); try { await store.signIn(); if (store.mode === "demo") { busy(false); boot(); } } catch (err) { busy(false); toast("로그인 실패: " + err.message, 3500); } return; }
   if (b.id === "signOut") { closeSheet(); await store.signOut(); location.reload(); return; }
   if (b.id === "recheck") { boot(); return; }
+  if (b.id === "demoToAdmin") { store.setViewAs("admin"); tab = "roster"; await boot(); toast("관리자 화면입니다. 명부 맨 위에서 승인해 보세요", 3500); return; }
+  if (b.id === "endJoinDemo") { store.endJoinDemo(); store.setViewAs("admin"); tab = "home"; boot(); return; }
+  if (b.id === "joinDemo") { store.startJoinDemo(); tab = "home"; boot(); return; }
   if (b.id === "cancelJoin") { await store.cancelJoin(); boot(); return; }
   if (!S) return;
   if (d.tab) { tab = d.tab; q = ""; render(); scrollTo(0, 0); return; }
@@ -483,7 +487,13 @@ document.addEventListener("click", async e => {
   if (b.id === "confirmKick") { const w = document.querySelector('.why[aria-pressed="true"]')?.dataset.why || "기타"; closeSheet(); act(() => store.removeMember(d.id, w), "탈퇴 처리했습니다"); return; }
   if (d.restore) { act(() => store.restoreMember(d.restore), "되돌렸습니다"); return; }
   if (d.unlink) { closeSheet(); act(() => store.unlinkMember(d.unlink), "연결을 풀었습니다. 본인이 다시 로그인해 이름을 고르면 됩니다"); return; }
-  if (d.approveJoin) { act(() => store.approveJoin(d.approveJoin), "승인했습니다"); return; }
+  if (d.approveJoin) {
+    const r = S.requests.find(x => x.id === d.approveJoin), nm = r ? nameOf(r.member_id) : "";
+    await act(() => store.approveJoin(d.approveJoin), "승인했습니다");
+    if (store.mode === "demo" && nm) sheet(`<b style="font-size:17px">${esc(nm)}님을 승인했습니다</b><div class="muted">이제 ${esc(nm)}님 휴대폰에서는 "안녕하세요, ${esc(nm)}님" 화면이 열리고 모임·회비·사진을 쓸 수 있습니다.</div><div class="row"><button class="btn grow" data-close>닫기</button><button class="btn primary grow" id="demoSeeMember" data-id="${r.member_id}">${esc(nm)}님 화면 보기</button></div>`);
+    return;
+  }
+  if (b.id === "demoSeeMember") { closeSheet(); store.setViewAs("member"); await store.init(); tab = "home"; await reload(); $("#root").innerHTML = ""; render(); return; }
   if (d.rejectJoin) { act(() => store.rejectJoin(d.rejectJoin), "거절했습니다"); return; }
   if (b.id === "addMember") {
     sheet(`<b style="font-size:17px">회원 추가</b><label class="field">이름<input id="nm" maxlength="10"></label><div class="row"><button class="btn grow" data-close>취소</button><button class="btn primary grow" id="saveMember">추가</button></div>`);
