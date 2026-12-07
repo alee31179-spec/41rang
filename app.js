@@ -285,21 +285,23 @@ function viewMeet() {
     ${past.length ? past.slice(0, 12).map(x => { const n = active().filter(m => x.rsvp[m.id] === "참석").length; return `<div class="row"><span>${esc(x.title)} <span class="muted">${fmtDay(x.day)}</span></span><span class="pill p-acc num">${n}명</span></div>`; }).join("") : '<div class="muted">아직 지난 모임이 없습니다.</div>'}
   </section>`;
 }
+// 정기모임 달: 각 분기의 가운데 달 (2·5·8·11월)
+const qMonth = q => q * 3 - 1;
 function nextQuarters() {
   const out = [], d = new Date(); let y = d.getFullYear(), qq = Math.ceil((d.getMonth() + 1) / 3);
-  const lastFri = fridaysOf(y, qq * 3).pop(); if (lastFri < today()) { qq++; if (qq > 4) { qq = 1; y++; } }
+  const lastFri = fridaysOf(y, qMonth(qq)).pop(); if (lastFri < today()) { qq++; if (qq > 4) { qq = 1; y++; } }
   for (let i = 0; i < 4; i++) { out.push({ y, q: qq }); qq++; if (qq > 4) { qq = 1; y++; } }
   return out;
 }
 function pollSheet() {
   const qs = nextQuarters();
   sheet(`<b style="font-size:17px">정기모임 날짜 투표 만들기</b>
-  <label class="field">분기<select id="pq">${qs.map((x, i) => `<option value="${i}">${x.y}년 ${x.q}분기 (${x.q * 3}월)</option>`).join("")}</select></label>
-  <div class="field">후보 날짜 (분기 마지막 달 금요일)<div class="checks" id="pdays"></div></div>
+  <label class="field">분기<select id="pq">${qs.map((x, i) => `<option value="${i}">${x.y}년 ${x.q}분기 (${qMonth(x.q)}월)</option>`).join("")}</select></label>
+  <div class="field">후보 날짜 (2·5·8·11월 금요일)<div class="checks" id="pdays"></div></div>
   <label class="field">투표 마감일<input id="pdl" type="date"></label>
   <div class="row"><button class="btn grow" data-close>취소</button><button class="btn primary grow" id="savePoll">투표 올리기</button></div>`);
   const fill = () => {
-    const x = qs[+$("#pq").value], days = fridaysOf(x.y, x.q * 3);
+    const x = qs[+$("#pq").value], days = fridaysOf(x.y, qMonth(x.q));
     $("#pdays").innerHTML = days.map(d => `<label><input type="checkbox" value="${d}" ${d >= today() ? "checked" : "disabled"}>${fmtDay(d)}</label>`).join("");
     const first = parseDay(days.find(d => d >= today()) || days[0]); first.setDate(first.getDate() - 7);
     $("#pdl").value = ymd(first < new Date() ? new Date() : first);
