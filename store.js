@@ -144,7 +144,9 @@ function demoStore() {
       m.linked = true; db.requests = db.requests.filter(x => x.id !== id); save();
     },
     async rejectJoin(id) { mustStaff(); db.requests = db.requests.filter(x => x.id !== id); save(); },
-    async signOut() { }
+    async signOut() { },
+    async moveToken() { return ""; },
+    async useMoveCode() { throw new Error("시험판에서는 옮기기를 쓸 수 없습니다"); }
   };
 }
 
@@ -171,6 +173,20 @@ async function liveStore(cfg) {
       ok(await sb.auth.signInWithOAuth({ provider: "kakao", options: { redirectTo, scopes: "profile_nickname profile_image" } }));
     },
     async signOut() { await sb.auth.signOut(); },
+    // 다른 창(브라우저·홈 화면 아이콘)으로 가입 상태 옮기기: 이 창은 로그인 기록만 지우고(서버 세션은 유지) 열쇠를 넘김
+    async moveToken() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) return "";
+      sb.auth.stopAutoRefresh();
+      Object.keys(localStorage).filter(k => k.startsWith("sb-")).forEach(k => localStorage.removeItem(k));
+      return session.refresh_token;
+    },
+    async useMoveCode(code) {
+      code = String(code || "").replace(/\s/g, "");
+      if (!code) throw new Error("옮기기 코드가 비어 있습니다");
+      Object.keys(localStorage).filter(k => k.startsWith("sb-")).forEach(k => localStorage.removeItem(k));
+      ok(await sb.auth.refreshSession({ refresh_token: code }));
+    },
     async unclaimed() { return ok(await sb.rpc("unclaimed_members")); },
     async requestJoin(memberIdPick, kakaoName) { return ok(await sb.rpc("request_join", { p_member: memberIdPick, p_kakao_name: kakaoName })); },
     async cancelJoin() { ok(await sb.from("join_requests").delete().not("id", "is", null)); },

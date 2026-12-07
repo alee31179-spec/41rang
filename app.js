@@ -85,7 +85,7 @@ function inAppHint() {
 const simpleLogin = () => store.login !== "kakao";
 function showSignedOut() {
   gate(`${simpleLogin() ? '<button class="btn primary" style="width:100%;padding:14px 0;font-size:16px" id="kakaoLogin">시작하기</button>' : `<button class="kakao" id="kakaoLogin">${KAKAO_LOGO}카카오로 시작하기</button>`}
-  <div class="muted">처음 한 번만 하면 됩니다. 본인 이름을 고르면 관리자나 총무가 확인하고 들어올 수 있게 해 드립니다.</div>
+  <div class="muted">처음 한 번만 하면 됩니다. 본인 이름을 고르면 관리자나 총무가 확인하고 들어올 수 있게 해 드립니다.</div>${moveLink()}
   ${simpleLogin() && !isStandalone && store.mode !== "demo" ? `<section class="card"><b>먼저 홈 화면에 추가하세요</b><div class="muted">${isKakaoInApp ? `아래 버튼으로 ${isIOS ? "사파리" : "브라우저"}에서 연 다음, ` : ""}${isIOS ? "아래쪽 공유 버튼 → \"홈 화면에 추가\"" : "브라우저 메뉴(⋮) → \"홈 화면에 추가\""}를 누르고, 바탕화면에 생긴 도장 아이콘으로 열어서 "시작하기"를 누르세요. 여기서 시작하면 아이콘으로 열 때 승인을 한 번 더 받아야 합니다.</div>${isKakaoInApp ? `<button class="btn" id="openExternal">${isIOS ? "사파리" : "다른 브라우저"}로 열기</button>` : ""}</section>` : inAppHint()}`);
 }
 async function showPick(kakaoName) {
@@ -93,6 +93,7 @@ async function showPick(kakaoName) {
   gate(`<section class="card"><b>본인 이름을 골라주세요</b><div class="muted">${kakaoName ? esc(kakaoName) + "님, " : ""}고른 뒤 관리자·총무가 확인하면 들어올 수 있습니다.</div>
     ${simpleLogin() ? '<label class="field">확인용 메모 (휴대폰 번호 뒷자리 4개)<input id="memo" inputmode="numeric" maxlength="20" placeholder="예: 5678"></label>' : ""}
     <div class="list">${list.map(m => `<button class="item" data-claim="${m.id}" data-name="${esc(m.name)}"><span class="avatar">${esc(m.name[0])}</span><b class="grow">${esc(m.name)}</b></button>`).join("") || '<div class="muted">고를 수 있는 이름이 없습니다. 관리자에게 이름 추가를 부탁하세요.</div>'}</div></section>
+    <div class="muted">내 이름이 목록에 없다면 이미 다른 곳에서 가입한 것입니다. 아래를 눌러 옮겨 오세요.</div>${moveLink()}
     ${simpleLogin() ? "" : '<button class="link" id="signOut">다른 카카오 계정으로 로그인</button>'}`);
   document.querySelectorAll("[data-claim]").forEach(b => b.onclick = () => {
     const memo = simpleLogin() ? ($("#memo")?.value.trim() || "") : kakaoName;
@@ -112,6 +113,25 @@ function showPending(name) {
   <button class="link" id="cancelJoin">이름을 잘못 골랐어요</button>
   ${store.mode === "demo" ? `<section class="card" style="border-color:var(--brass)"><b>시험판 체험 안내</b><div class="muted">실제 앱에서는 여기서 기다리면 관리자 휴대폰의 명부 화면에 승인 요청이 뜹니다. 아래 버튼을 누르면 관리자(고우석) 화면으로 바뀌니, 명부 맨 위 "가입 승인 대기"에서 승인을 눌러보세요.</div><button class="btn primary" id="demoToAdmin">관리자 화면에서 승인해 보기</button></section>` : ""}`);
 }
+function showMoved(tok, toBrowser) {
+  gate(`<section class="card"><b>${toBrowser ? "브라우저로 옮겼습니다" : "옮기기 코드를 복사했습니다"}</b><div class="muted">${toBrowser
+    ? "새로 열린 브라우저에서 앱이 바로 이어집니다. 거기서 \"홈 화면에 추가\"를 하세요. 이 카카오톡 창은 닫아도 됩니다."
+    : "이제 휴대폰 바탕화면의 도장 아이콘으로 앱을 열고, 아래쪽 \"이미 승인받았어요\"를 눌러 붙여 넣으세요."}</div>
+  <div class="muted">잘 안 되면 아래 코드를 복사해서 새 창의 "이미 승인받았어요"에 붙여 넣으세요.</div>
+  <div class="card" style="word-break:break-all;font-family:monospace">${esc(tok)}</div>
+  <button class="btn primary" data-copy="${esc(tok)}" data-copymsg="옮기기 코드를 복사했습니다">코드 복사</button></section>`);
+}
+function moveSheet() {
+  sheet(`<b style="font-size:17px">이미 승인받았어요</b><div class="muted">처음 가입한 곳(카카오톡이나 인터넷 창)에서 앱을 열고 홈 화면의 "옮기기 코드 복사"를 누른 뒤, 여기에 붙여 넣으세요.</div>
+  <label class="field">옮기기 코드<input id="mvcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  <div class="row"><button class="btn grow" data-close>취소</button><button class="btn primary grow" id="doMove">옮기기</button></div>`);
+  $("#doMove").onclick = async () => {
+    busy(true);
+    try { await store.useMoveCode($("#mvcode").value); closeSheet(); toast("옮겼습니다"); await boot(); }
+    catch (e) { toast("옮기지 못했습니다. 코드를 새로 복사해 주세요 (" + e.message + ")", 4000); } finally { busy(false); }
+  };
+}
+const moveLink = () => store.mode === "live" ? '<button class="link" id="pasteMove">이미 승인받았는데 이 화면이 나와요 (이미 승인받았어요)</button>' : "";
 function showRemoved(name) {
   gate(`<section class="card"><b>${esc(name)}님은 탈퇴 처리된 상태입니다</b><div class="muted">다시 들어오려면 관리자나 총무에게 연락해 주세요.</div></section><button class="link" id="signOut">로그아웃</button>`);
 }
@@ -146,7 +166,8 @@ function installCard() {
   if (isStandalone || localStorage.getItem("silo-hide-install")) return "";
   const how = isKakaoInApp ? `먼저 위의 "${isIOS ? "사파리" : "브라우저"}로 열기"를 누르세요.` : isIOS ? "아래쪽 공유 버튼(네모에 위 화살표)을 누르고 \"홈 화면에 추가\"를 고르세요." : installEvt ? "아래 버튼을 누르면 바로 추가됩니다." : "브라우저 메뉴(⋮)에서 \"홈 화면에 추가\" 또는 \"앱 설치\"를 고르세요.";
   return `<section class="card" style="border-color:var(--accent)"><div class="row"><span class="eyebrow">홈 화면에 추가하기</span><button class="link" id="hideInstall">닫기</button></div>
-  <div class="muted">${how} 그러면 휴대폰 바탕화면에 도장 아이콘이 생기고 앱처럼 열립니다.</div>${installEvt && !isKakaoInApp ? '<button class="btn primary" id="doInstall">홈 화면에 추가</button>' : ""}</section>`;
+  <div class="muted">${how} 그러면 휴대폰 바탕화면에 도장 아이콘이 생기고 앱처럼 열립니다.</div>${installEvt && !isKakaoInApp ? '<button class="btn primary" id="doInstall">홈 화면에 추가</button>' : ""}
+  ${store.mode === "live" && !isKakaoInApp ? `<div class="muted">아이콘으로 열었는데 이름 고르기 화면이 나오면, 여기서 아래 버튼을 누른 뒤 아이콘 앱의 "이미 승인받았어요"에 붙여 넣으세요.</div><button class="btn" id="copyMove">옮기기 코드 복사</button>` : ""}</section>`;
 }
 function viewHome() {
   const m = me(), s = unpaidStreak(m.id), op = openPolls(), up = upcoming();
@@ -451,7 +472,15 @@ function reportSheet() {
 document.addEventListener("click", async e => {
   const b = e.target.closest("button, a"); if (!b) return;
   const d = b.dataset;
-  if (b.id === "openExternal") { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); return; }
+  if (b.id === "openExternal") {
+    const base = location.origin + location.pathname;
+    const tok = store?.mode === "live" ? await store.moveToken() : "";
+    location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(base + (tok ? "#move=" + encodeURIComponent(tok) : ""));
+    if (tok) showMoved(tok, true);
+    return;
+  }
+  if (b.id === "copyMove") { const tok = await store.moveToken(); if (!tok) return toast("옮길 가입 정보가 없습니다"); showMoved(tok, false); copyText(tok, "옮기기 코드를 복사했습니다"); return; }
+  if (b.id === "pasteMove") { moveSheet(); return; }
   if (b.id === "kakaoLogin") { busy(true); try { await store.signIn(); if (store.mode === "demo") { busy(false); boot(); } } catch (err) { busy(false); toast("로그인 실패: " + err.message, 3500); } return; }
   if (b.id === "signOut") { closeSheet(); await store.signOut(); location.reload(); return; }
   if (b.id === "recheck") { boot(); return; }
@@ -560,6 +589,12 @@ async function boot() {
   S = null;
   try {
     store ||= await createStore();
+    const mv = location.hash.match(/^#move=(.+)$/);
+    if (mv) {
+      history.replaceState(null, "", location.pathname + location.search);
+      try { await store.useMoveCode(decodeURIComponent(mv[1])); toast("가입 정보를 옮겼습니다"); }
+      catch (e) { toast("옮기지 못했습니다: " + e.message, 4000); }
+    }
     const st = await store.init();
     if (st.state === "signedOut") return showSignedOut();
     if (st.state === "none") return showPick(st.kakaoName);
